@@ -301,6 +301,11 @@
                     <span>✏️ Edit Profile</span>
                     <span class="text-gray-400">→</span>
                 </button>
+                <button onclick="handleMenuVacation()"
+                    class="w-full flex items-center justify-between p-4 bg-orange-50 rounded-2xl font-bold text-orange-600 active:bg-orange-100">
+                    <span>🏖️ Set Vacation</span>
+                    <span class="text-orange-400">→</span>
+                </button>
                 <button id="resetActionBtn" onclick="handleMenuReset()"
                     class="w-full flex items-center justify-between p-4 bg-red-50 rounded-2xl font-bold text-red-600 active:bg-red-100">
                     <span>🔄 Reset Attendance</span>
@@ -347,6 +352,7 @@
                         <select id="editPlan" class="w-full border-b-2 border-gray-100 p-2 outline-none font-bold">
                             <option value="Regular">Regular</option>
                             <option value="Premium">Premium</option>
+                            <option value="Couple">Couple</option>
                             <option value="MealBox">MealBox</option>
                         </select>
                     </div>

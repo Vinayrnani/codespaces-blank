@@ -12,7 +12,7 @@ const db = new Dexie("SaladDB");
 // Around line 14 in app.js
 db.version(8).stores({ // Increment version to 8
     customers: '++id, name, nickname, route, plan, status, vacationUntil, pendingAddonDate, mobile, discount',
-    attendance: '++id, [custId+date], date, status, addons, isWalkIn, quantity, isVacation',
+    attendance: '++id, [custId+date], date, status, addons, isWalkIn, quantity, isVacation, extraAddons',
     logs: '++id, timestamp, action',
     settings: 'id, value' // Added for Holiday List
 });
@@ -147,35 +147,72 @@ async function renderList() {
             }
         }
 
+        // Get package badge and inclusions
+        const packageBadges = { 'Regular': 'R', 'Premium': 'P', 'Couple': 'CP', 'MealBox': 'M' };
+        const packageBadge = packageBadges[cust.plan] || 'R';
+        
+        // Define package inclusions
+        const inclusions = {
+            'Regular': 'S1',
+            'Premium': 'S1 C',
+            'Couple': 'S1 C',
+            'MealBox': 'M1'
+        };
+        const packageInclusions = inclusions[cust.plan] || 'S1';
+        
+        // Determine if addon is veg or non-veg for coloring
+        const getAddonColor = (code) => {
+            const nonVegCodes = ['C', 'PR', 'F', 'SE', 'BE'];
+            const vegCodes = ['P', 'T', 'A', 'V'];
+            if (nonVegCodes.includes(code)) return 'bg-red-100 text-red-800 border-red-300';
+            if (vegCodes.includes(code)) return 'bg-green-100 text-green-800 border-green-300';
+            return 'bg-gray-100 text-gray-800 border-gray-300'; // For S1, M1, etc.
+        };
+        
+        // Get extra addons for this customer on this date (from attendance record)
+        const extraAddons = todayEntry?.extraAddons || '';
+
         const card = document.createElement('div');
-        card.className = `customer-card p-4 rounded-xl border-l-8 flex justify-between items-center transition-all ${statusConfig.cardClass}`;
+        card.className = `customer-card rounded-lg border border-gray-200 overflow-hidden flex h-32 transition-all ${statusConfig.cardClass}`;
 
         setupLongPress(card, cust.id);
 
         card.innerHTML = `
-            <div class="flex-1">
-                <div class="flex items-center gap-2">
-                    <span class="bg-gray-800 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">${cust.route}</span>
-                    <h3 class="font-bold text-lg text-gray-900">${cust.name} ${addonBadge}</h3>
+            <div class="w-[80%] p-3 flex flex-col justify-between">
+                <!-- Line 1: Route | Name | Package Badge -->
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 flex-1">
+                        <span class="bg-gray-800 text-white text-[10px] px-2 py-0.5 rounded-full font-bold w-6 h-6 flex items-center justify-center">${cust.route}</span>
+                        <h3 class="font-bold text-sm text-gray-900 truncate">${cust.nickname || cust.name}</h3>
+                    </div>
+                    <span class="text-[10px] font-bold bg-gray-100 text-gray-700 px-2 py-0.5 rounded border border-gray-300 whitespace-nowrap">${packageBadge}</span>
                 </div>
-                <p class="text-xs text-gray-600 font-semibold uppercase tracking-tighter">${cust.plan}</p>
                 
-                <div class="h-8 flex items-center">
-                    ${statusConfig.badge || (statusConfig.isLocked ? '' : statusConfig.hint)}
+                <!-- Line 2: Inclusions -->
+                <div class="flex items-center gap-2 text-[11px]">
+                    <span class="text-gray-500 font-bold uppercase">Inc:</span>
+                    <div class="flex gap-1">
+                        ${packageInclusions.split(' ').map(inc => `
+                            <div class="code-box ${getAddonColor(inc)} cursor-pointer" title="Tap to swap" onclick="swapInclusion(${cust.id}, '${inc}')">${inc}</div>
+                        `).join('')}
+                    </div>
+                </div>
+                
+                <!-- Line 3: Extra Addons -->
+                <div class="flex items-center gap-2 text-[11px] min-h-[20px]">
+                    <span class="text-gray-500 font-bold uppercase">Add:</span>
+                    <div class="flex gap-1">
+                        ${extraAddons ? extraAddons.split(' ').map(addon => `
+                            <div class="code-box bg-add cursor-pointer" title="Tap to remove" onclick="removeAddon(${cust.id}, '${addon}')">${addon}</div>
+                        `).join('') : ''}
+                    </div>
                 </div>
             </div>
-            <div class="flex flex-col gap-2">
-                ${statusConfig.isLocked && statusConfig.actionButton ? statusConfig.actionButton : ''}
-                ${!statusConfig.isLocked ? `
-                    <button onclick="openVacationModal(${cust.id})" class="text-[10px] bg-white border border-orange-300 text-orange-700 px-3 py-1.5 rounded-lg font-bold shadow-sm">VACATION</button>
-                    <button onclick="addAddon(${cust.id})" ${hasPendingAddon ? 'disabled' : ''} 
-                        class="text-[10px] ${hasPendingAddon ? 'bg-gray-100 text-gray-400 border-gray-200' : 'bg-white border-blue-300 text-blue-700'} px-3 py-1.5 rounded-lg font-bold shadow-sm">
-                        ${hasPendingAddon ? 'ADDON SET' : '+ ADDON'}
-                    </button>
-                ` : ''}
-            </div>
+            <button onclick="openAddonSelector(${cust.id})" ${hasPendingAddon ? 'disabled' : ''} 
+                class="w-[20%] ${hasPendingAddon ? 'bg-gray-300' : 'bg-blue-600'} text-white text-3xl font-light hover:${hasPendingAddon ? 'bg-gray-300' : 'bg-blue-700'} active:scale-95 transition-all flex items-center justify-center">
+                +
+            </button>
         `;
-
         if (!statusConfig.isLocked) {
             setupSwipe(card, cust);
         }
@@ -295,7 +332,8 @@ async function recordAttendance(custId, status) {
             status: status,
             addons: finalAddons,
             isWalkIn: false,
-            quantity: 1
+            quantity: 1,
+            extraAddons: ''
         });
 
         // Always clear the pending flag once a swipe (any swipe) is done
@@ -526,27 +564,115 @@ async function saveWalkIn() {
     }
 }*/
 
-// --- NEW FEATURE: ADD-ONS (₹100) ---
-async function addAddon(custId) {
-    if (!confirmDateAction("ADD-ON")) return;
+// --- ADDON MANAGEMENT ---
+const ADDON_TYPES = {
+    'C': { name: 'Grilled Chicken', price: 100, type: 'non-veg' },
+    'PR': { name: 'Grilled Prawns', price: 140, type: 'non-veg' },
+    'F': { name: 'Grilled Fish', price: 110, type: 'non-veg' },
+    'SE': { name: 'Scrambled Eggs', price: 50, type: 'non-veg' },
+    'BE': { name: 'Boiled Eggs', price: 40, type: 'non-veg' },
+    'P': { name: 'Grilled Paneer', price: 90, type: 'veg' },
+    'T': { name: 'Grilled Tofu', price: 90, type: 'veg' },
+    'A': { name: 'Avocado', price: 60, type: 'veg' },
+    'V': { name: 'Mix Veggies', price: 60, type: 'veg' }
+};
+
+// Open addon selector popup
+async function openAddonSelector(custId) {
+    if (!confirmDateAction("ADD ADDON")) return;
+    
     const today = getToday();
+    const customer = await db.customers.get(custId);
+    const attendance = await db.attendance.where({ custId: custId, date: today }).first();
+    
+    let html = `
+        <h2 class="text-lg font-bold mb-4 text-gray-800">Add Addon for ${customer.nickname}</h2>
+        <div class="grid grid-cols-3 gap-2 max-h-64 overflow-y-auto">
+    `;
+    
+    // Non-Veg Section
+    html += `<div class="col-span-3 text-xs font-bold text-gray-400 uppercase tracking-widest py-2 border-b">Non-Veg</div>`;
+    for (const [code, addon] of Object.entries(ADDON_TYPES)) {
+        if (addon.type === 'non-veg') {
+            html += `
+                <button onclick="addExtraAddon(${custId}, '${code}')" 
+                    class="p-2 bg-red-100 hover:bg-red-200 rounded-lg text-xs font-bold text-red-800 border border-red-300 transition-all">
+                    ${code}<br><span class="text-[10px]">₹${addon.price}</span>
+                </button>
+            `;
+        }
+    }
+    
+    // Veg Section
+    html += `<div class="col-span-3 text-xs font-bold text-gray-400 uppercase tracking-widest py-2 border-b mt-2">Veg</div>`;
+    for (const [code, addon] of Object.entries(ADDON_TYPES)) {
+        if (addon.type === 'veg') {
+            html += `
+                <button onclick="addExtraAddon(${custId}, '${code}')" 
+                    class="p-2 bg-green-100 hover:bg-green-200 rounded-lg text-xs font-bold text-green-800 border border-green-300 transition-all">
+                    ${code}<br><span class="text-[10px]">₹${addon.price}</span>
+                </button>
+            `;
+        }
+    }
+    
+    html += `</div>`;
+    
+    openModal(html, null);
+}
 
+// Add extra addon to attendance record
+async function addExtraAddon(custId, addonCode) {
     try {
-        // Force the database to finish the update before moving to the next line
-        await db.customers.update(custId, {
-            pendingAddonDate: today
-        });
-
-        // Store this for the Undo button
-        lastAction = { type: 'addon', custId: custId };
-
-        showUndo("Add-on marked for this bowl");
-
-        // Now that the DB is 100% updated, redraw the UI
+        const today = getToday();
+        let attendance = await db.attendance.where({ custId: custId, date: today }).first();
+        
+        if (!attendance) {
+            // Create attendance record if it doesn't exist
+            await db.attendance.add({
+                custId: custId,
+                date: today,
+                status: 'pending',
+                addons: 0,
+                isWalkIn: false,
+                quantity: 1,
+                extraAddons: addonCode
+            });
+        } else {
+            // Append to existing addons
+            const current = attendance.extraAddons || '';
+            const updated = current ? `${current} ${addonCode}` : addonCode;
+            await db.attendance.update(attendance.id, { extraAddons: updated });
+        }
+        
+        closeModal();
+        showUndo(`Added ${addonCode} (${ADDON_TYPES[addonCode].name})`);
         await renderList();
-
     } catch (error) {
-        console.error("Addon Error:", error);
+        console.error("Error adding addon:", error);
+    }
+}
+
+// Remove extra addon from attendance record
+async function removeAddon(custId, addonCode) {
+    if (!confirm(`Remove ${addonCode}?`)) {
+        return;
+    }
+    
+    try {
+        const today = getToday();
+        const attendance = await db.attendance.where({ custId: custId, date: today }).first();
+        
+        if (attendance && attendance.extraAddons) {
+            const addons = attendance.extraAddons.split(' ').filter(a => a !== addonCode);
+            const updated = addons.join(' ');
+            await db.attendance.update(attendance.id, { extraAddons: updated });
+            
+            showUndo(`Removed ${addonCode}`);
+            await renderList();
+        }
+    } catch (error) {
+        console.error("Error removing addon:", error);
     }
 }
 
@@ -835,6 +961,13 @@ function handleMenuEdit() {
     const id = menuActiveCustId;
     closeActionMenu();
     openEditModal(id); // Your existing function
+}
+
+// Choice 2: Set Vacation
+function handleMenuVacation() {
+    const id = menuActiveCustId;
+    closeActionMenu();
+    openVacationModal(id);
 }
 
 // Choice 2: Reset the Attendance (The Mistake Fixer)
