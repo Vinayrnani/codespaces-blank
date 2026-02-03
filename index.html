@@ -190,7 +190,7 @@
                 <h2 id="subtext" class="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 px-2 mb-3">
                     Subscribed
                     Customers</h2>
-                <div id="attendanceList" class="space-y-3"></div>
+                <div id="attendanceList" class="space-y-2 pb-20"></div>
             </div>
         </div>
 
@@ -301,6 +301,11 @@
                     <span>✏️ Edit Profile</span>
                     <span class="text-gray-400">→</span>
                 </button>
+                <button id="vacationActionBtn" onclick="handleMenuVacation()"
+                    class="w-full flex items-center justify-between p-4 bg-orange-50 rounded-2xl font-bold text-orange-600 active:bg-orange-100">
+                    <span>🏖️ Set Vacation</span>
+                    <span class="text-orange-400">→</span>
+                </button>
                 <button id="resetActionBtn" onclick="handleMenuReset()"
                     class="w-full flex items-center justify-between p-4 bg-red-50 rounded-2xl font-bold text-red-600 active:bg-red-100">
                     <span>🔄 Reset Attendance</span>
@@ -308,6 +313,45 @@
                 </button>
                 <button onclick="closeActionMenu()" class="w-full p-4 text-gray-400 font-bold">Cancel</button>
             </div>
+        </div>
+    </div>
+    <div id="addonModal" class="fixed inset-0 z-[260] hidden flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="closeAddonModal()"></div>
+        <div class="relative bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl">
+            <h2 class="text-lg font-black text-gray-800 uppercase tracking-tight mb-4 text-center">Select Addon</h2>
+            <div class="space-y-2" id="addonOptions">
+                <button onclick="selectAddon('C')" class="w-full p-3 bg-gray-50 rounded-xl font-bold text-gray-800 active:bg-gray-100 text-left">
+                    🍗 C - Chicken
+                </button>
+                <button onclick="selectAddon('F')" class="w-full p-3 bg-gray-50 rounded-xl font-bold text-gray-800 active:bg-gray-100 text-left">
+                    🐟 F - Fish
+                </button>
+                <button onclick="selectAddon('SE')" class="w-full p-3 bg-gray-50 rounded-xl font-bold text-gray-800 active:bg-gray-100 text-left">
+                    🍳 SE - Scrambled Egg
+                </button>
+                <button onclick="selectAddon('BE')" class="w-full p-3 bg-gray-50 rounded-xl font-bold text-gray-800 active:bg-gray-100 text-left">
+                    🥚 BE - Boiled Egg
+                </button>
+                <button onclick="selectAddon('T')" class="w-full p-3 bg-gray-50 rounded-xl font-bold text-gray-800 active:bg-gray-100 text-left">
+                    🧈 T - Tofu
+                </button>
+                <button onclick="selectAddon('P')" class="w-full p-3 bg-gray-50 rounded-xl font-bold text-gray-800 active:bg-gray-100 text-left">
+                    🧀 P - Paneer
+                </button>
+                <button onclick="selectAddon('M')" class="w-full p-3 bg-gray-50 rounded-xl font-bold text-gray-800 active:bg-gray-100 text-left">
+                    🍄 M - Mushroom
+                </button>
+                <button onclick="selectAddon('A')" class="w-full p-3 bg-gray-50 rounded-xl font-bold text-gray-800 active:bg-gray-100 text-left">
+                    🥔 A - Aloo
+                </button>
+                <button onclick="selectAddon('D')" class="w-full p-3 bg-gray-50 rounded-xl font-bold text-gray-800 active:bg-gray-100 text-left">
+                    🫘 D - Dal
+                </button>
+                <button onclick="selectAddon('Y')" class="w-full p-3 bg-gray-50 rounded-xl font-bold text-gray-800 active:bg-gray-100 text-left">
+                    🥛 Y - Yogurt
+                </button>
+            </div>
+            <button onclick="closeAddonModal()" class="w-full p-3 mt-4 text-gray-400 font-bold">Cancel</button>
         </div>
     </div>
     <div id="editModal" class="fixed inset-0 z-[200] hidden flex items-center justify-center p-4">
@@ -347,6 +391,7 @@
                         <select id="editPlan" class="w-full border-b-2 border-gray-100 p-2 outline-none font-bold">
                             <option value="Regular">Regular</option>
                             <option value="Premium">Premium</option>
+                            <option value="Couple">Couple</option>
                             <option value="MealBox">MealBox</option>
                         </select>
                     </div>

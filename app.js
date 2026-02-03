@@ -10,14 +10,107 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 
 const db = new Dexie("SaladDB");
 // Around line 14 in app.js
-db.version(8).stores({ // Increment version to 8
+db.version(12).stores({ // Increment version to 12 - added extra addons field
     customers: '++id, name, nickname, route, plan, status, vacationUntil, pendingAddonDate, mobile, discount',
-    attendance: '++id, [custId+date], date, status, addons, isWalkIn, quantity, isVacation',
+    attendance: '++id, [custId+date], date, status, addons, isWalkIn, quantity, isVacation, inclusion, addon, coupleAddon1, coupleAddon2, extraAddons',
     logs: '++id, timestamp, action',
     settings: 'id, value' // Added for Holiday List
 });
 
-const PRICES = { Regular: 5000, Premium: 6500, MealBox: 7800, WalkIn: 200, Addon: 100 };
+const PRICES = { Regular: 5000, Premium: 6500, 'Couple': 8999, MealBox: 7800, WalkIn: 200, Addon: 100 };
+
+// Helper to get plan abbreviation (1-2 letters)
+function getPlanAbbreviation(plan) {
+    if (!plan) return '';
+    const abbr = {
+        'Regular': 'R',
+        'Premium': 'P',
+        'MealBox': 'M',
+        'Couple': 'CP'
+    };
+    return abbr[plan] || plan.substring(0, 2).toUpperCase();
+}
+
+// Helper to get plan color for badges
+function getPlanColor(plan) {
+    const colors = {
+        'R': 'bg-emerald-500',
+        'P': 'bg-amber-500',
+        'M': 'bg-sky-500',
+        'CP': 'bg-green-500'
+    };
+    return colors[getPlanAbbreviation(plan)] || 'bg-gray-500';
+}
+
+// Helper to get default inclusion based on plan
+function getDefaultInclusion(plan) {
+    if (!plan) return 'S1';
+    const defaults = {
+        'Regular': 'S1',
+        'Premium': 'S1',
+        'Couple': 'S2',
+        'MealBox': 'M1'
+    };
+    return defaults[plan] || 'S1';
+}
+
+// Track pending inclusions temporarily before attendance is recorded
+const pendingInclusions = new Map();
+
+// Track pending addons for premium customers
+const pendingAddons = new Map();
+
+// Track pending free addons for couple customers (2 addons)
+const pendingCoupleAddons = new Map();
+
+// Track pending extra addons (up to 5)
+const pendingExtraAddons = new Map();
+
+// Default addon options
+const ADDON_OPTIONS = {
+    'C': 'Chicken',
+    'F': 'Fish',
+    'SE': 'Scrambled Egg',
+    'BE': 'Boiled Egg',
+    'T': 'Tofu',
+    'P': 'Paneer',
+    'M': 'Mushroom',
+    'A': 'Aloo',
+    'D': 'Dal',
+    'Y': 'Yogurt'
+};
+
+function loadPendingAddons() {
+    pendingAddons.clear();
+    pendingCoupleAddons.clear();
+    pendingExtraAddons.clear();
+    for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key.startsWith('addon_')) {
+            const custId = parseInt(key.replace('addon_', ''));
+            const value = localStorage.getItem(key);
+            pendingAddons.set(custId, value);
+        }
+        if (key.startsWith('coupleAddon1_')) {
+            const custId = parseInt(key.replace('coupleAddon1_', ''));
+            const value = localStorage.getItem(key);
+            pendingCoupleAddons.set(custId + '_1', value);
+        }
+        if (key.startsWith('coupleAddon2_')) {
+            const custId = parseInt(key.replace('coupleAddon2_', ''));
+            const value = localStorage.getItem(key);
+            pendingCoupleAddons.set(custId + '_2', value);
+        }
+        if (key.startsWith('extraAddon_')) {
+            const custId = parseInt(key.split('_')[1]);
+            const index = parseInt(key.split('_')[2]);
+            const value = localStorage.getItem(key);
+            const arr = pendingExtraAddons.get(custId) || [];
+            arr[index] = value;
+            pendingExtraAddons.set(custId, arr);
+        }
+    }
+}
 
 const now = new Date();
 const offset = now.getTimezoneOffset() * 60000; // offset in milliseconds
@@ -152,14 +245,62 @@ async function renderList() {
 
         setupLongPress(card, cust.id);
 
+        const planColors = {
+            'R': 'bg-slate-500',
+            'P': 'bg-amber-500',
+            'M': 'bg-sky-500',
+            'CP': 'bg-green-600'
+        };
+        const planColor = planColors[getPlanAbbreviation(cust.plan)] || 'bg-gray-500';
+        const isCouple = getPlanAbbreviation(cust.plan) === 'CP';
+        const isPremium = getPlanAbbreviation(cust.plan) === 'P';
+        
+        // Get inclusion: pending > todayEntry > default
+        let inclusion = pendingInclusions.get(cust.id);
+        if (!inclusion && todayEntry) {
+            inclusion = todayEntry.inclusion || getDefaultInclusion(cust.plan);
+        }
+        inclusion = inclusion || getDefaultInclusion(cust.plan);
+        
+        // Get addon for premium customers
+        let addon = pendingAddons.get(cust.id) || 'C';
+        
+        // Get free addons for couple customers
+        const coupleAddon1 = pendingCoupleAddons.get(cust.id + '_1');
+        const coupleAddon2 = pendingCoupleAddons.get(cust.id + '_2');
+
         card.innerHTML = `
-            <div class="flex-1">
+            <div class="flex-1 relative">
                 <div class="flex items-center gap-2">
-                    <span class="bg-gray-800 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">${cust.route}</span>
+                    <span class="bg-gray-800 text-white text-[10px] px-2 py-0.5 rounded font-bold">${cust.route}</span>
+                    <span class="${planColor} text-white text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-sm">${getPlanAbbreviation(cust.plan)}</span>
                     <h3 class="font-bold text-lg text-gray-900">${cust.name} ${addonBadge}</h3>
                 </div>
-                <p class="text-xs text-gray-600 font-semibold uppercase tracking-tighter">${cust.plan}</p>
                 
+                <!-- Line 2: Inclusions & Addon -->
+                <div class="flex items-center gap-3 mt-1">
+                    <span class="text-black text-sm font-bold">Inc:</span>
+                    ${isCouple
+                        ? `<button onclick="toggleInclusion(${cust.id})" class="text-xs px-2 py-0.5 rounded font-bold active:scale-95 transition-transform ${inclusion === 'S2' ? 'bg-orange-400 text-white' : 'bg-blue-500 text-white'}">${inclusion}</button>`
+                        : `<span class="bg-blue-500 text-white text-xs px-2 py-0.5 rounded font-bold">${inclusion}</span>`
+                    }
+                    ${isPremium ? `
+                    <span class="text-black text-sm font-bold">Addon:</span>
+                    <button onclick="openAddonModal(${cust.id})" class="text-xs px-2 py-0.5 rounded font-bold active:scale-95 transition-transform ${['C', 'F', 'SE', 'BE'].includes(addon) ? 'bg-red-100 text-red-700 border border-red-300' : 'bg-green-100 text-green-700 border border-green-300'}">
+                        ${addon}
+                    </button>
+                    ` : ''}
+                    ${isCouple ? `
+                    <span class="text-black text-sm font-bold">Addon:</span>
+                    <button onclick="openCoupleAddonModal(${cust.id}, 1)" class="text-xs px-2 py-0.5 rounded font-bold active:scale-95 transition-transform ${coupleAddon1 && ['C', 'F', 'SE', 'BE'].includes(coupleAddon1) ? 'bg-red-100 text-red-700 border border-red-300' : coupleAddon1 ? 'bg-green-100 text-green-700 border border-green-300' : 'bg-gray-200 text-gray-500 border border-gray-300'}">
+                        ${coupleAddon1 || '-'}
+                    </button>
+                    <button onclick="openCoupleAddonModal(${cust.id}, 2)" class="text-xs px-2 py-0.5 rounded font-bold active:scale-95 transition-transform ${coupleAddon2 && ['C', 'F', 'SE', 'BE'].includes(coupleAddon2) ? 'bg-red-100 text-red-700 border border-red-300' : coupleAddon2 ? 'bg-green-100 text-green-700 border border-green-300' : 'bg-gray-200 text-gray-500 border border-gray-300'}">
+                        ${coupleAddon2 || '-'}
+                    </button>
+                    ` : ''}
+                </div>
+
                 <div class="h-8 flex items-center">
                     ${statusConfig.badge || (statusConfig.isLocked ? '' : statusConfig.hint)}
                 </div>
@@ -167,10 +308,9 @@ async function renderList() {
             <div class="flex flex-col gap-2">
                 ${statusConfig.isLocked && statusConfig.actionButton ? statusConfig.actionButton : ''}
                 ${!statusConfig.isLocked ? `
-                    <button onclick="openVacationModal(${cust.id})" class="text-[10px] bg-white border border-orange-300 text-orange-700 px-3 py-1.5 rounded-lg font-bold shadow-sm">VACATION</button>
-                    <button onclick="addAddon(${cust.id})" ${hasPendingAddon ? 'disabled' : ''} 
-                        class="text-[10px] ${hasPendingAddon ? 'bg-gray-100 text-gray-400 border-gray-200' : 'bg-white border-blue-300 text-blue-700'} px-3 py-1.5 rounded-lg font-bold shadow-sm">
-                        ${hasPendingAddon ? 'ADDON SET' : '+ ADDON'}
+                    <button onclick="addAddon(${cust.id})" ${hasPendingAddon ? 'disabled' : ''}
+                        class="w-12 h-12 ${hasPendingAddon ? 'bg-gray-100 text-gray-400 border-gray-200' : 'bg-blue-500 text-white border-blue-600'} rounded-full font-bold text-xl shadow-lg flex items-center justify-center active:scale-95 transition-transform">
+                        ${hasPendingAddon ? '✓' : '+'}
                     </button>
                 ` : ''}
             </div>
@@ -179,6 +319,7 @@ async function renderList() {
         if (!statusConfig.isLocked) {
             setupSwipe(card, cust);
         }
+        
         list.appendChild(card);
     }
 
@@ -195,10 +336,9 @@ async function renderList() {
             setupLongPress(iCard, c.id);
             iCard.innerHTML = `
                 <div>
-                    <h4 class="font-bold text-gray-500">${c.name}</h4>
-                    <p class="text-[10px] uppercase tracking-tighter font-semibold">${c.plan}</p>
+                    <span class="font-bold text-gray-500 text-sm">${c.name}</span>
                 </div>
-                <div class="bg-gray-200 text-gray-500 text-[9px] px-2 py-1 rounded font-black">${c.route}</div>
+                <div class="bg-gray-200 text-gray-500 text-[8px] px-1.5 py-0.5 rounded font-bold">${c.route}</div>
             `;
             list.appendChild(iCard);
         });
@@ -288,6 +428,19 @@ async function recordAttendance(custId, status) {
         // Calculate final addon count
         // Only charge for addon if it was requested AND delivered
         const finalAddons = (status === 'delivered' && hasPendingAddon) ? 1 : 0;
+        
+        // Get inclusion: pending > default
+        const inclusion = pendingInclusions.get(custId) || getDefaultInclusion(customer.plan);
+        
+        // Get addon for premium customers
+        const addon = pendingAddons.get(custId);
+        
+        // Get free addons for couple customers
+        const coupleAddon1 = pendingCoupleAddons.get(custId + '_1');
+        const coupleAddon2 = pendingCoupleAddons.get(custId + '_2');
+
+        // Get extra addons
+        const extraAddons = pendingExtraAddons.get(custId) || [];
 
         const id = await db.attendance.add({
             custId: custId,
@@ -295,11 +448,36 @@ async function recordAttendance(custId, status) {
             status: status,
             addons: finalAddons,
             isWalkIn: false,
-            quantity: 1
+            quantity: 1,
+            inclusion: inclusion,
+            addon: addon || null,
+            coupleAddon1: coupleAddon1 || null,
+            coupleAddon2: coupleAddon2 || null,
+            extraAddons: extraAddons
         });
 
         // Always clear the pending flag once a swipe (any swipe) is done
         await db.customers.update(custId, { pendingAddonDate: null });
+
+        // Clear the pending inclusion for this customer
+        pendingInclusions.delete(custId);
+        localStorage.removeItem(`incl_${custId}`);
+
+        // Clear the pending addon for this customer
+        pendingAddons.delete(custId);
+        localStorage.removeItem(`addon_${custId}`);
+
+        // Clear the pending couple addons for this customer
+        pendingCoupleAddons.delete(custId + '_1');
+        pendingCoupleAddons.delete(custId + '_2');
+        localStorage.removeItem(`coupleAddon1_${custId}`);
+        localStorage.removeItem(`coupleAddon2_${custId}`);
+
+        // Clear the pending extra addons for this customer
+        pendingExtraAddons.delete(custId);
+        for (let i = 0; i < extraAddons.length; i++) {
+            localStorage.removeItem(`extraAddon_${custId}_${i}`);
+        }
 
         lastAction = { type: 'attendance', id: id, custId: custId };
         showUndo(`Marked ${status} ${finalAddons ? 'with Add-on' : ''}`);
@@ -381,11 +559,14 @@ async function generateInvoice(custId) {
 
 // Initialize
 async function init() {
+    loadPendingInclusions();
+    loadPendingAddons();
     const count = await db.customers.count();
     if (count === 0) {
         await db.customers.bulkAdd([
             { name: "Amit Kumar", nickname: "Amit", route: "A", plan: "Premium", status: "active", vacationUntil: null },
-            { name: "Sneha Reddy", nickname: "Sneha", route: "B", plan: "Regular", status: "active", vacationUntil: null }
+            { name: "Sneha Reddy", nickname: "Sneha", route: "B", plan: "Regular", status: "active", vacationUntil: null },
+            { name: "Rohan & Priya", nickname: "RohanP", route: "C", plan: "Couple", status: "active", vacationUntil: null }
         ]);
     }
     renderList();
@@ -395,7 +576,7 @@ async function init() {
     if (!name) return;
     const nickname = prompt("Enter Nickname (for quick view):");
     const route = prompt("Enter Route (A, B, or C):").toUpperCase();
-    const plan = prompt("Enter Plan (Regular, Premium, MealBox):", "Regular");
+        const plan = prompt("Enter Plan (Regular, Premium, Couple, MealBox):", "Regular");
 
     await db.customers.add({
         name,
@@ -445,6 +626,7 @@ function showAddCustomer() {
             <select id="newCustPlan" class="w-full border p-3 rounded-lg">
                 <option value="Regular">Regular (₹5000)</option>
                 <option value="Premium">Premium (₹6500)</option>
+                <option value="Couple">Couple (₹8999)</option>
                 <option value="MealBox">Meal Box (₹7800)</option>
             </select>
         </div>
@@ -547,6 +729,105 @@ async function addAddon(custId) {
 
     } catch (error) {
         console.error("Addon Error:", error);
+    }
+}
+
+// Toggle inclusion for Couple package (S1 ↔ S2)
+function toggleInclusion(custId) {
+    const current = pendingInclusions.get(custId) || 'S2';
+    const toggled = current === 'S2' ? 'S1' : 'S2';
+    pendingInclusions.set(custId, toggled);
+    localStorage.setItem(`incl_${custId}`, toggled);
+    renderList();
+}
+
+// Load pending inclusions from localStorage
+function loadPendingInclusions() {
+    pendingInclusions.clear();
+    for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key.startsWith('incl_')) {
+            const custId = parseInt(key.replace('incl_', ''));
+            const value = localStorage.getItem(key);
+            pendingInclusions.set(custId, value);
+        }
+    }
+}
+
+let currentAddonCustId = null;
+let currentExtraAddonCustId = null;
+
+function openAddonModal(custId) {
+    currentAddonCustId = custId;
+    currentExtraAddonCustId = null;
+    currentCoupleAddonCustId = null;
+    currentCoupleAddonSlot = null;
+    document.getElementById('addonModal').classList.remove('hidden');
+}
+
+function closeAddonModal() {
+    document.getElementById('addonModal').classList.add('hidden');
+    currentAddonCustId = null;
+    currentExtraAddonCustId = null;
+    currentCoupleAddonCustId = null;
+    currentCoupleAddonSlot = null;
+}
+
+function selectAddon(addon) {
+    if (currentCoupleAddonCustId && currentCoupleAddonSlot) {
+        const key = `coupleAddon${currentCoupleAddonSlot}_${currentCoupleAddonCustId}`;
+        pendingCoupleAddons.set(currentCoupleAddonCustId + '_' + currentCoupleAddonSlot, addon);
+        localStorage.setItem(key, addon);
+        renderList();
+    } else if (currentExtraAddonCustId) {
+        const arr = pendingExtraAddons.get(currentExtraAddonCustId) || [];
+        if (arr.length < 5) {
+            arr.push(addon);
+            pendingExtraAddons.set(currentExtraAddonCustId, arr);
+            localStorage.setItem(`extraAddon_${currentExtraAddonCustId}_${arr.length - 1}`, addon);
+        }
+        renderList();
+    } else if (currentAddonCustId) {
+        pendingAddons.set(currentAddonCustId, addon);
+        localStorage.setItem(`addon_${currentAddonCustId}`, addon);
+        renderList();
+    }
+    closeAddonModal();
+}
+
+// Couple addon selection
+let currentCoupleAddonCustId = null;
+let currentCoupleAddonSlot = null;
+
+function openCoupleAddonModal(custId, slot) {
+    currentAddonCustId = null;
+    currentExtraAddonCustId = null;
+    currentCoupleAddonCustId = custId;
+    currentCoupleAddonSlot = slot;
+    document.getElementById('addonModal').classList.remove('hidden');
+}
+
+// Extra addon selection
+
+function openExtraAddonModal(custId) {
+    currentAddonCustId = null;
+    currentCoupleAddonCustId = null;
+    currentCoupleAddonSlot = null;
+    currentExtraAddonCustId = custId;
+    document.getElementById('addonModal').classList.remove('hidden');
+}
+
+function removeExtraAddon(custId, index) {
+    if (confirm('Remove this extra addon?')) {
+        const arr = pendingExtraAddons.get(custId) || [];
+        arr.splice(index, 1);
+        pendingExtraAddons.set(custId, arr);
+        localStorage.removeItem(`extraAddon_${custId}_${index}`);
+        for (let i = index; i < arr.length; i++) {
+            localStorage.setItem(`extraAddon_${custId}_${i}`, arr[i]);
+            localStorage.removeItem(`extraAddon_${custId}_${i + 1}`);
+        }
+        renderList();
     }
 }
 
@@ -794,7 +1075,7 @@ function setupLongPress(element, custId) {
         clearTimeout(pressTimer);
         pressTimer = setTimeout(() => {
             if (navigator.vibrate) navigator.vibrate(50);
-            openActionMenu(custId); // NEW: Open choice menu instead of direct edit
+            openActionMenu(custId);
         }, 600);
     };
 
@@ -854,6 +1135,12 @@ async function handleMenuReset() {
         renderApp();
     }
     closeActionMenu();
+}
+
+function handleMenuVacation() {
+    const id = menuActiveCustId;
+    closeActionMenu();
+    openVacationModal(id);
 }
 
 async function openEditModal(custId) {
