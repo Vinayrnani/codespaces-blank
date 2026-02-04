@@ -68,17 +68,56 @@ const pendingExtraAddons = new Map();
 
 // Default addon options
 const ADDON_OPTIONS = {
-    'C': 'Chicken',
-    'F': 'Fish',
-    'SE': 'Scrambled Egg',
-    'BE': 'Boiled Egg',
-    'T': 'Tofu',
-    'P': 'Paneer',
-    'M': 'Mushroom',
-    'A': 'Aloo',
-    'D': 'Dal',
-    'Y': 'Yogurt'
+    'C': 'Grilled Chicken',
+    'PR': 'Grilled Prawns',
+    'F': 'Grilled Fish',
+    'SE': 'Scrambled Eggs',
+    'BE': 'Boiled Eggs',
+    'P': 'Grilled Paneer',
+    'T': 'Grilled Tofu',
+    'A': 'Avocado',
+    'V': 'Mix Veggies',
+    'S': 'Extra Salad'
 };
+
+const FREE_ADDON_OPTIONS = ['C', 'F', 'SE', 'BE', 'T', 'P'];
+
+function renderAddonOptions(type) {
+    const container = document.getElementById('addonOptions');
+    container.innerHTML = '';
+    
+    const options = type === 'free' ? FREE_ADDON_OPTIONS : Object.keys(ADDON_OPTIONS);
+    
+    // Update modal title based on type
+    const title = type === 'free' ? 'Select Free Addon' : 'Select Addon';
+    document.querySelector('#addonModal h2').innerText = title;
+    
+    options.forEach(addon => {
+        const name = ADDON_OPTIONS[addon];
+        const emoji = getAddonEmoji(addon);
+        const btn = document.createElement('button');
+        btn.className = 'w-full p-3 bg-gray-50 rounded-xl font-bold text-gray-800 active:bg-gray-100 text-left';
+        btn.onclick = () => selectAddon(addon);
+        btn.innerHTML = `${emoji} ${addon} - ${name}`;
+        container.appendChild(btn);
+    });
+}
+
+function getAddonEmoji(addon) {
+    const emojis = {
+        'C': '🍗',
+        'PR': '🦐',
+        'F': '🐟',
+        'SE': '🍳',
+        'BE': '🥚',
+        'P': '🧀',
+        'T': '🧈',
+        'A': '🥑',
+        'V': '🥗',
+        'S': '🥬'
+    };
+    return emojis[addon] || '📦';
+}
 
 async function getUsedCoupleAddonsCount(custId) {
     const now = new Date();
@@ -876,6 +915,7 @@ function openAddonModal(custId) {
     currentExtraAddonCustId = null;
     currentCoupleAddonCustId = null;
     currentCoupleAddonSlot = null;
+    renderAddonOptions('all');
     document.getElementById('addonModal').classList.remove('hidden');
 }
 
@@ -918,6 +958,7 @@ function openCoupleAddonModal(custId, slot) {
     currentExtraAddonCustId = null;
     currentCoupleAddonCustId = custId;
     currentCoupleAddonSlot = slot;
+    renderAddonOptions('free');
     document.getElementById('addonModal').classList.remove('hidden');
 }
 
@@ -928,6 +969,7 @@ function openExtraAddonModal(custId) {
     currentCoupleAddonCustId = null;
     currentCoupleAddonSlot = null;
     currentExtraAddonCustId = custId;
+    renderAddonOptions('all');
     document.getElementById('addonModal').classList.remove('hidden');
 }
 

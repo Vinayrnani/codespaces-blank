@@ -1,4 +1,29 @@
 
+## Response: Fixed addon modal options to match original requirements:
+
+1. Updated ADDON_OPTIONS to correct 10 addons from REQUIREMENTS.md:
+   - Non-Veg: C (Grilled Chicken), PR (Grilled Prawns), F (Grilled Fish), SE (Scrambled Eggs), BE (Boiled Eggs)
+   - Veg: P (Grilled Paneer), T (Grilled Tofu), A (Avocado), V (Mix Veggies), S (Extra Salad)
+
+2. Updated FREE_ADDON_OPTIONS (6 free addons): C, F, SE, BE, T, P
+
+3. Updated getAddonEmoji mapping with correct emojis
+
+4. Added dynamic modal title:
+   - Free Addon modal: "Select Free Addon"
+   - Extra Addon modal: "Select Addon"
+
+5. Modal opening functions:
+   - openAddonModal(): Shows all 10 addons (Premium)
+   - openCoupleAddonModal(): Shows 6 free addons
+   - openExtraAddonModal(): Shows all 10 addons
+
+Note: If changes don't appear, do a hard browser refresh (Ctrl+Shift+R or Cmd+Shift+R) to clear cache.
+
+Syntax OK.
+
+---
+
 ## Response: Fixed force hard refresh URL accumulation issue:
 
 **Problem:** Each hard refresh appended `?reload=timestamp` to the URL, making it longer and longer over multiple refreshes.
