@@ -216,6 +216,14 @@ async function renderList() {
         const isCurrentlyInactive = c.status === 'inactive';
         return isCurrentlyInactive && !hasRecord;
     });
+    
+    // 2. Pre-calculate couple addon counts for the current month
+    const coupleAddonCounts = {};
+    for (const cust of [...activeCustomers, ...inactiveCustomers]) {
+        if (cust.plan === 'Couple') {
+            coupleAddonCounts[cust.id] = await getUsedCoupleAddonsCount(cust.id);
+        }
+    }
 
     // 3. RENDER ACTIVE/HISTORICAL CARDS
     for (const cust of activeCustomers) {
@@ -334,15 +342,42 @@ async function renderList() {
                         ${addon}
                     </button>
                     ` : ''}
-                    ${isCouple ? `
-                    <span class="text-black text-sm font-bold">Addon:</span>
-                    <button ${!statusConfig.isLocked ? `onclick="openCoupleAddonModal(${cust.id}, 1)"` : ''} class="text-xs px-2 py-0.5 rounded font-bold active:scale-95 transition-transform ${coupleAddon1 && ['C', 'F', 'SE', 'BE'].includes(coupleAddon1) ? 'bg-red-100 text-red-700 border border-red-300' : coupleAddon1 ? 'bg-green-100 text-green-700 border border-green-300' : 'bg-gray-200 text-gray-500 border border-gray-300'} ${statusConfig.isLocked ? 'opacity-50' : ''}">
-                        ${coupleAddon1 || '-'}
-                    </button>
-                    <button ${!statusConfig.isLocked ? `onclick="openCoupleAddonModal(${cust.id}, 2)"` : ''} class="text-xs px-2 py-0.5 rounded font-bold active:scale-95 transition-transform ${coupleAddon2 && ['C', 'F', 'SE', 'BE'].includes(coupleAddon2) ? 'bg-red-100 text-red-700 border border-red-300' : coupleAddon2 ? 'bg-green-100 text-green-700 border border-green-300' : 'bg-gray-200 text-gray-500 border border-gray-300'} ${statusConfig.isLocked ? 'opacity-50' : ''}">
-                        ${coupleAddon2 || '-'}
-                    </button>
-                    ` : ''}
+                    ${isCouple ? (() => {
+                        const usedThisMonth = coupleAddonCounts[cust.id] || 0;
+                        
+                        // If monthly quota exhausted, hide addon section on unlocked cards
+                        if (usedThisMonth >= 2 && !statusConfig.isLocked) {
+                            return '';
+                        }
+                        
+                        // Locked cards: show only what was actually delivered
+                        if (statusConfig.isLocked) {
+                            if (!coupleAddon1 && !coupleAddon2) {
+                                return '';
+                            }
+                            let html = `<span class="text-black text-sm font-bold">Addon:</span>`;
+                            if (coupleAddon1) {
+                                html += `<button class="text-xs px-2 py-0.5 rounded font-bold bg-red-100 text-red-700 border border-red-300 opacity-50">${coupleAddon1}</button>`;
+                            }
+                            if (coupleAddon2) {
+                                html += `<button class="text-xs px-2 py-0.5 rounded font-bold bg-red-100 text-red-700 border border-red-300 opacity-50">${coupleAddon2}</button>`;
+                            }
+                            return html;
+                        }
+                        
+                        // Unlocked cards: show slots based on monthly usage
+                        let html = `<span class="text-black text-sm font-bold">Addon:</span>`;
+                        
+                        // First slot - always available
+                        html += `<button onclick="openCoupleAddonModal(${cust.id}, 1)" class="text-xs px-2 py-0.5 rounded font-bold active:scale-95 transition-transform ${coupleAddon1 && ['C', 'F', 'SE', 'BE'].includes(coupleAddon1) ? 'bg-red-100 text-red-700 border border-red-300' : coupleAddon1 ? 'bg-green-100 text-green-700 border border-green-300' : 'bg-gray-200 text-gray-500 border border-gray-300'}">${coupleAddon1 || '-'}</button>`;
+                        
+                        // Second slot - only if no addons used this month
+                        if (usedThisMonth === 0) {
+                            html += `<button onclick="openCoupleAddonModal(${cust.id}, 2)" class="text-xs px-2 py-0.5 rounded font-bold active:scale-95 transition-transform ${coupleAddon2 && ['C', 'F', 'SE', 'BE'].includes(coupleAddon2) ? 'bg-red-100 text-red-700 border border-red-300' : coupleAddon2 ? 'bg-green-100 text-green-700 border border-green-300' : 'bg-gray-200 text-gray-500 border border-gray-300'}">${coupleAddon2 || '-'}</button>`;
+                        }
+                        
+                        return html;
+                    })() : ''}
                 </div>
 
                 <!-- Line 3: Extra Addons -->

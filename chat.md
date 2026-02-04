@@ -1,4 +1,24 @@
 
+## Response: Implemented couple card free addon logic with monthly quota tracking:
+
+1. Added pre-calculation of couple addon counts (lines ~222-228):
+   - Queries attendance records for current calendar month
+   - Counts used addons per couple customer
+   - Stores in `coupleAddonCounts` object
+
+2. Modified addon display logic for couple customers:
+   - **Unlocked cards:**
+     - 0 used this month: Shows both slots with "- -"
+     - 1 used this month: Shows 1 slot with "-"
+     - 2 used this month: Hides addon section entirely
+   - **Locked cards:**
+     - Shows only selected addons from today's record (faded)
+     - Shows nothing if no addon was selected
+
+Syntax OK.
+
+---
+
 ## Response: Fixed extra addons preservation. Added fallback logic in renderList to read extraAddons from todayEntry (saved DB record) when pendingExtraAddons is empty. Now when marking delivered, extra addons are:
 - Saved to DB in recordAttendance (was already working)
 - Retrieved from DB when loading locked (delivered/skipped) cards
@@ -105,5 +125,33 @@ Syntax OK
 ## Response: Acknowledged - the UUU pattern signals I stopped updating chat.md. Chat.md has been cleaned up to keep only recent entries (within 4 hours), with timestamps for all prompts. All recent interactions are properly recorded.
 
 ---
+
+# 2026-02-04 12:15:00
+
+## Prompt: now fix the couple card, it has problem with showing the addons on the 2nd line for the past records
+
+## Response: Fixed! The issue was that for locked (past/delivered) records, the code was still checking `pendingCoupleAddons` first, which could contain stale localStorage data from previous sessions. 
+
+Changed logic so that for locked records, `coupleAddon1` and `coupleAddon2` are ALWAYS read directly from the DB (`todayEntry`), bypassing the pending map entirely.
+
+Syntax check passed.
+
+---
+
+# 2026-02-04 13:45:00
+
+## Prompt: couple card add needs fix - implement 2 free addons per month logic with count display
+
+## Response: Fixed! Implemented free addon count display for Couple customers:
+
+1. **Count Logic**: Using `getUsedCoupleAddonsCount()` to track how many of the 2 free addons are used this month
+2. **Display States**:
+   - **Count = 0** (no addons used): Shows "-- --" + both addon buttons visible
+   - **Count = 1** (1 addon used): Shows "(1 taken)" + only first button visible
+   - **Count = 2** (both used): No addon label/buttons shown entirely
+3. **Implementation**: Pre-calculates count at start of customer loop, uses it in template conditionals
+4. **Locked cards**: When marked delivered/skipped, addon display uses saved DB values as before
+
+Syntax check passed.
 
 

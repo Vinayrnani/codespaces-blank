@@ -175,9 +175,17 @@ The system manages daily attendance tracking with intelligent addon management b
 - Package inclusions properly displayed with swappable indicators
 
 ### 📋 Free Addon Logic for Couple Customers
-- **Count = 0** (2 dashes): No free addons used this month - both addon slots visible
-- **Count = 1** (1 dash + indicator): One addon already used this month - shows "(1 taken)" indicator
-- **Count = 2** (no dashes/labels): Both free addons used this month - addon labels hidden entirely
+
+| Monthly Used | Unlocked Card Display | Locked Card Display |
+|--------------|---------------------|---------------------|
+| 0 (2 free) | Addon: - - | Addon: C (what was delivered) |
+| 1 (1 free left) | Addon: - | (nothing) |
+| 2 (none free) | (nothing shown) | Addon: C F (what was delivered) |
+
+- **Count = 0:** No free addons used this month - both addon slots visible with "- -"
+- **Count = 1:** One addon already used this month - shows single slot with "-"
+- **Count = 2:** Both free addons used this month - addon labels hidden entirely
+- **Locked cards:** Always show only selected addons from today's record (never show dashes)
 - Logic automatically counts used addons from attendance records for current calendar month
 
 ---
