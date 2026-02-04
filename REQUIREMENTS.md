@@ -70,8 +70,22 @@ The system manages daily attendance tracking with intelligent addon management b
    - Tap to initiate swap
 
 3. **Line 3:** Extra Addons
-   - Customer-requested addons
-   - Tap to remove addon
+   - Label "Extra Addons:" always appears for unlocked (unmarked) cards before + button
+   - For locked (delivered/skipped) cards: label only shows if there are extra addons
+   - Customer-requested addons displayed as removable buttons
+   - Tap to remove addon (with confirmation dialog)
+   - + button (purple) appears when less than 5 addons and card is unlocked
+    - Extra addons saved to DB when marking delivered
+    - Extra addons retrieved from DB when loading marked cards
+
+### Marked Card Behavior
+- All card buttons (Inclusion, Addon, Extra Addons) have onclick removed (no click functionality)
+- + button is hidden
+- Long press opens menu with limited options
+- Edit Profile button is hidden
+- Set Vacation button is hidden
+- Reset Attendance button available (to fix mistakes)
+- Resume Early button available (for vacation cards)
 
 ### Action Area (20%)
 - Large **+** button
@@ -150,7 +164,7 @@ The system manages daily attendance tracking with intelligent addon management b
 12. **Charging Logic** - Automatic charging when free quota exceeded
 13. **Chef Rotation** - Daily addon assignment based on Premium customer count
 14. **Database Schema** - Enhanced tracking for addon history, costs, subscriptions
-15. **Couple Card Addon Persistence** - Fixed addon values (coupleAddon1, coupleAddon2, extraAddons) to persist after marking delivered/skipped by reading from saved attendance record when card is locked
+15. **2nd Line Addon Persistence** - Premium addon, coupleAddon1, coupleAddon2, and extraAddons now persist after marking delivered/skipped by reading from saved attendance record when card is locked
 
 ### 🔧 Technical Implementation
 - Database updated to v10 with comprehensive addon tracking
@@ -159,6 +173,12 @@ The system manages daily attendance tracking with intelligent addon management b
 - Addon cost calculation with free quota management
 - Subscription start date tracking
 - Package inclusions properly displayed with swappable indicators
+
+### 📋 Free Addon Logic for Couple Customers
+- **Count = 0** (2 dashes): No free addons used this month - both addon slots visible
+- **Count = 1** (1 dash + indicator): One addon already used this month - shows "(1 taken)" indicator
+- **Count = 2** (no dashes/labels): Both free addons used this month - addon labels hidden entirely
+- Logic automatically counts used addons from attendance records for current calendar month
 
 ---
 

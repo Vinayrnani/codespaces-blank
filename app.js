@@ -80,6 +80,27 @@ const ADDON_OPTIONS = {
     'Y': 'Yogurt'
 };
 
+async function getUsedCoupleAddonsCount(custId) {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const startDate = `${year}-${String(month + 1).padStart(2, '0')}-01`;
+    const endDate = `${year}-${String(month + 1).padStart(2, '0')}-31`;
+
+    const monthAttendance = await db.attendance
+        .where('custId').equals(custId)
+        .filter(record => record.date >= startDate && record.date <= endDate)
+        .toArray();
+
+    let usedCount = 0;
+    for (const record of monthAttendance) {
+        if (record.coupleAddon1) usedCount++;
+        if (record.coupleAddon2) usedCount++;
+    }
+
+    return usedCount;
+}
+
 function loadPendingAddons() {
     pendingAddons.clear();
     pendingCoupleAddons.clear();
@@ -266,21 +287,28 @@ async function renderList() {
         inclusion = inclusion || getDefaultInclusion(cust.plan);
         
         // Get addon for premium customers
-        let addon = pendingAddons.get(cust.id) || 'C';
+        let addon = pendingAddons.get(cust.id);
+        if (!addon && todayEntry) {
+            addon = todayEntry.addon || 'C';
+        }
+        addon = addon || 'C';
         
         // Get free addons for couple customers
         let coupleAddon1 = pendingCoupleAddons.get(cust.id + '_1');
-        let coupleAddon2 = pendingCoupleAddons.get(cust.id + '_2');
-
-        // Get extra addons
-        let extraAddons = pendingExtraAddons.get(cust.id) || [];
-
-        // When card is locked (delivered/skipped), read from saved attendance record
-        if (statusConfig.isLocked && todayEntry) {
-            coupleAddon1 = todayEntry.coupleAddon1 || coupleAddon1;
-            coupleAddon2 = todayEntry.coupleAddon2 || coupleAddon2;
-            extraAddons = todayEntry.extraAddons || extraAddons;
+        if (!coupleAddon1 && todayEntry) {
+            coupleAddon1 = todayEntry.coupleAddon1;
         }
+        let coupleAddon2 = pendingCoupleAddons.get(cust.id + '_2');
+        if (!coupleAddon2 && todayEntry) {
+            coupleAddon2 = todayEntry.coupleAddon2;
+        }
+
+        // Get extra addons: pending > todayEntry > empty
+        let extraAddons = pendingExtraAddons.get(cust.id);
+        if (!extraAddons && todayEntry) {
+            extraAddons = todayEntry.extraAddons || [];
+        }
+        extraAddons = extraAddons || [];
 
         const isOnVacation = todayEntry && todayEntry.isVacation;
 
@@ -297,39 +325,40 @@ async function renderList() {
                 <div class="flex items-center gap-2 py-0.5">
                     <span class="text-black text-sm font-bold">Inc:</span>
                     ${isCouple
-                        ? `<div class="text-xs px-2 py-0.5 rounded font-bold ${inclusion === 'S2' ? 'bg-orange-400 text-white' : 'bg-blue-500 text-white'} ${statusConfig.isLocked ? 'opacity-50' : ''}">${inclusion}</div>`
+                        ? `<button ${!statusConfig.isLocked ? `onclick="toggleInclusion(${cust.id})"` : ''} class="text-xs px-2 py-0.5 rounded font-bold active:scale-95 transition-transform ${inclusion === 'S2' ? 'bg-orange-400 text-white' : 'bg-blue-500 text-white'} ${statusConfig.isLocked ? 'opacity-50' : ''}">${inclusion}</button>`
                         : `<span class="bg-blue-500 text-white text-xs px-2 py-0.5 rounded font-bold">${inclusion}</span>`
                     }
                     ${isPremium ? `
                     <span class="text-black text-sm font-bold">Addon:</span>
-                    <div class="text-xs px-2 py-0.5 rounded font-bold ${['C', 'F', 'SE', 'BE'].includes(addon) ? 'bg-red-100 text-red-700 border border-red-300' : 'bg-green-100 text-green-700 border border-green-300'} ${statusConfig.isLocked ? 'opacity-50' : ''}">
+                    <button ${!statusConfig.isLocked ? `onclick="openAddonModal(${cust.id})"` : ''} class="text-xs px-2 py-0.5 rounded font-bold active:scale-95 transition-transform ${['C', 'F', 'SE', 'BE'].includes(addon) ? 'bg-red-100 text-red-700 border border-red-300' : 'bg-green-100 text-green-700 border border-green-300'} ${statusConfig.isLocked ? 'opacity-50' : ''}">
                         ${addon}
-                    </div>
+                    </button>
                     ` : ''}
                     ${isCouple ? `
                     <span class="text-black text-sm font-bold">Addon:</span>
-                    <div class="text-xs px-2 py-0.5 rounded font-bold ${coupleAddon1 && ['C', 'F', 'SE', 'BE'].includes(coupleAddon1) ? 'bg-red-100 text-red-700 border border-red-300' : coupleAddon1 ? 'bg-green-100 text-green-700 border border-green-300' : 'bg-gray-200 text-gray-500 border border-gray-300'} ${statusConfig.isLocked ? 'opacity-50' : ''}">
+                    <button ${!statusConfig.isLocked ? `onclick="openCoupleAddonModal(${cust.id}, 1)"` : ''} class="text-xs px-2 py-0.5 rounded font-bold active:scale-95 transition-transform ${coupleAddon1 && ['C', 'F', 'SE', 'BE'].includes(coupleAddon1) ? 'bg-red-100 text-red-700 border border-red-300' : coupleAddon1 ? 'bg-green-100 text-green-700 border border-green-300' : 'bg-gray-200 text-gray-500 border border-gray-300'} ${statusConfig.isLocked ? 'opacity-50' : ''}">
                         ${coupleAddon1 || '-'}
-                    </div>
-                    <div class="text-xs px-2 py-0.5 rounded font-bold ${coupleAddon2 && ['C', 'F', 'SE', 'BE'].includes(coupleAddon2) ? 'bg-red-100 text-red-700 border border-red-300' : coupleAddon2 ? 'bg-green-100 text-green-700 border border-green-300' : 'bg-gray-200 text-gray-500 border border-gray-300'} ${statusConfig.isLocked ? 'opacity-50' : ''}">
+                    </button>
+                    <button ${!statusConfig.isLocked ? `onclick="openCoupleAddonModal(${cust.id}, 2)"` : ''} class="text-xs px-2 py-0.5 rounded font-bold active:scale-95 transition-transform ${coupleAddon2 && ['C', 'F', 'SE', 'BE'].includes(coupleAddon2) ? 'bg-red-100 text-red-700 border border-red-300' : coupleAddon2 ? 'bg-green-100 text-green-700 border border-green-300' : 'bg-gray-200 text-gray-500 border border-gray-300'} ${statusConfig.isLocked ? 'opacity-50' : ''}">
                         ${coupleAddon2 || '-'}
-                    </div>
+                    </button>
                     ` : ''}
                 </div>
 
                 <!-- Line 3: Extra Addons -->
                 ${!isOnVacation && !(todayEntry && todayEntry.status === 'skipped') && (extraAddons.length > 0 || (!statusConfig.isLocked)) ? `
                 <div class="flex items-center gap-2 py-0.5">
-                    ${extraAddons.length > 0 ? `
+                    ${!statusConfig.isLocked || extraAddons.length > 0 ? `
                         <span class="text-black text-sm font-bold">Extra Addons:</span>
+                    ` : ''}
+                    ${extraAddons.length > 0 ? `
                         ${extraAddons.map((ea, idx) => `
-                            <div class="text-xs px-2 py-0.5 rounded font-bold bg-red-100 text-red-700 border border-red-300 ${statusConfig.isLocked ? '' : 'cursor-pointer'} ${statusConfig.isLocked ? 'opacity-50' : ''}">
+                            <button ${!statusConfig.isLocked ? `onclick="removeExtraAddon(${cust.id}, ${idx})"` : ''} class="text-xs px-2 py-0.5 rounded font-bold bg-red-100 text-red-700 border border-red-300 ${statusConfig.isLocked ? 'opacity-50' : ''}">
                                 ${ea}
-                            </div>
+                            </button>
                         `).join('')}
                     ` : ''}
                     ${extraAddons.length < 5 && !statusConfig.isLocked ? `
-                        <span class="text-black text-sm font-bold">${extraAddons.length > 0 ? 'Extra Addons:' : 'Add Extra:'}</span>
                         <button onclick="openExtraAddonModal(${cust.id})" class="w-6 h-6 rounded-full bg-purple-500 text-white font-bold text-sm flex items-center justify-center active:scale-95 transition-transform">+</button>
                     ` : ''}
                 </div>
@@ -1990,7 +2019,7 @@ async function openRouteShareSelector() {
 
 async function processRouteShare(route) {
     const dateInput = document.getElementById('dateJump');
-    const date = dateInput ? dateInput.value : new Date().toISOString().split('T')[0];
+    const date = dateInput?.value || new Date().toISOString().split('T')[0];
 
     const attendance = await db.attendance.where('date').equals(date).toArray();
 
