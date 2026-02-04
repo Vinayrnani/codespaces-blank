@@ -142,14 +142,15 @@ The system manages daily attendance tracking with intelligent addon management b
 4. **Package Badge Display** - Single letter badges (R, P, CP, M) positioned in first row to the right of name using justify-between, made prominent with larger size (text-sm, px-3 py-2, border-2, min-w-[3rem]) without shadow while maintaining correct colors: R (gray), P (amber), CP (green), M (blue)
 5. **Addon Button Styling** - + button made perfectly round with equal width/height (90px x 90px), rounded-full, includes shadow-lg and active:scale-95 for feedback, centered content with flex
 6. **Premium Default Addon** - Premium (P) customers automatically get default addon 'C' (Chicken) displayed on Inc line (Line 2) as part of package inclusions, added automatically when packageInclusions only has S1
-4. **Addon Selection Grid** - Interactive popup with addon types, names, and prices
-5. **Swap Functionality** - S1↔S2 for Couple, C↔other addons with (s) indicators
-6. **Tap to Remove** - Extra addons clickable with confirmation dialog
-7. **Vacation in Long Press Menu** - Moved from card to action menu for cleaner UI
-8. **Free Addon Logic** - Premium: 1 free daily, Couple: 2 free monthly
-9. **Charging Logic** - Automatic charging when free quota exceeded
-10. **Chef Rotation** - Daily addon assignment based on Premium customer count
-11. **Database Schema** - Enhanced tracking for addon history, costs, subscriptions
+7. **Addon Selection Grid** - Interactive popup with addon types, names, and prices
+8. **Swap Functionality** - S1↔S2 for Couple, C↔other addons with (s) indicators
+9. **Tap to Remove** - Extra addons clickable with confirmation dialog
+10. **Vacation in Long Press Menu** - Moved from card to action menu for cleaner UI
+11. **Free Addon Logic** - Premium: 1 free daily, Couple: 2 free monthly
+12. **Charging Logic** - Automatic charging when free quota exceeded
+13. **Chef Rotation** - Daily addon assignment based on Premium customer count
+14. **Database Schema** - Enhanced tracking for addon history, costs, subscriptions
+15. **Couple Card Addon Persistence** - Fixed addon values (coupleAddon1, coupleAddon2, extraAddons) to persist after marking delivered/skipped by reading from saved attendance record when card is locked
 
 ### 🔧 Technical Implementation
 - Database updated to v10 with comprehensive addon tracking

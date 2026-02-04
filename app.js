@@ -211,7 +211,7 @@ async function renderList() {
         let statusConfig = {
             cardClass: 'bg-white border-green-500 shadow-md',
             badge: '',
-            hint: '<p class="text-blue-500 text-[10px] mt-1 italic animate-pulse">Swipe Right: Delivered | Left: Skip</p>',
+            hint: '',
             isLocked: false
         };
 
@@ -219,29 +219,32 @@ async function renderList() {
         if (todayEntry && todayEntry.isVacation) {
             statusConfig = {
                 cardClass: 'bg-vacation-muted border-blue-400',
-                badge: `<span class="status-badge bg-slate-500 text-white">ON VACATION</span>`,
+                badge: '',
                 hint: `<p class="text-slate-500 text-xs mt-1 font-medium italic">Auto-skipped until ${cust.vacationUntil}</p>`,
                 isLocked: true,
+                statusIcon: `<div class="w-10 h-10 rounded-lg text-3xl flex items-center justify-center">🏖️</div>`,
                 actionButton: `<button onclick="resumeVacationEarly(${cust.id})" class="btn-resume text-[10px] px-3 py-2 rounded-lg font-bold shadow-md pointer-events-auto">RESUME EARLY</button>`
             };
         } else if (todayEntry) {
             if (todayEntry.status === 'delivered') {
                 statusConfig = {
-                    cardClass: 'bg-green-100 border-green-700 shadow-inner',
-                    badge: '<span class="status-badge bg-green-700 text-white">✓ DELIVERED</span>',
-                    isLocked: true
+                    cardClass: 'bg-green-50 border-green-700 shadow-inner',
+                    badge: '',
+                    isLocked: true,
+                    statusIcon: `<div class="h-10 rounded-lg bg-green-700 text-white flex items-center justify-center font-bold text-[10px] px-4 tracking-wide min-w-[85px]">DELIVERED</div>`
                 };
             } else {
                 statusConfig = {
-                    cardClass: 'bg-orange-100 border-orange-700 shadow-inner',
-                    badge: '<span class="status-badge bg-orange-700 text-white">⚠ SKIPPED</span>',
-                    isLocked: true
+                    cardClass: 'bg-orange-50 border-orange-700 shadow-inner',
+                    badge: '',
+                    isLocked: true,
+                    statusIcon: `<div class="h-10 rounded-lg bg-orange-700 text-white flex items-center justify-center font-bold text-[10px] px-4 tracking-wide min-w-[85px]">SKIPPED</div>`
                 };
             }
         }
 
         const card = document.createElement('div');
-        card.className = `customer-card p-4 rounded-xl border-l-8 flex justify-between items-center transition-all ${statusConfig.cardClass}`;
+        card.className = `customer-card p-4 rounded-xl border-l-8 flex justify-between items-center transition-all shadow-2xl h-[100px] ${statusConfig.cardClass}`;
 
         setupLongPress(card, cust.id);
 
@@ -266,53 +269,80 @@ async function renderList() {
         let addon = pendingAddons.get(cust.id) || 'C';
         
         // Get free addons for couple customers
-        const coupleAddon1 = pendingCoupleAddons.get(cust.id + '_1');
-        const coupleAddon2 = pendingCoupleAddons.get(cust.id + '_2');
+        let coupleAddon1 = pendingCoupleAddons.get(cust.id + '_1');
+        let coupleAddon2 = pendingCoupleAddons.get(cust.id + '_2');
+
+        // Get extra addons
+        let extraAddons = pendingExtraAddons.get(cust.id) || [];
+
+        // When card is locked (delivered/skipped), read from saved attendance record
+        if (statusConfig.isLocked && todayEntry) {
+            coupleAddon1 = todayEntry.coupleAddon1 || coupleAddon1;
+            coupleAddon2 = todayEntry.coupleAddon2 || coupleAddon2;
+            extraAddons = todayEntry.extraAddons || extraAddons;
+        }
+
+        const isOnVacation = todayEntry && todayEntry.isVacation;
 
         card.innerHTML = `
-            <div class="flex-1 relative">
-                <div class="flex items-center gap-2">
+            <div class="flex-1 relative h-[90px]">
+                <div class="flex items-center gap-2 py-0.5">
                     <span class="bg-gray-800 text-white text-[10px] px-2 py-0.5 rounded font-bold">${cust.route}</span>
                     <span class="${planColor} text-white text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-sm">${getPlanAbbreviation(cust.plan)}</span>
-                    <h3 class="font-bold text-lg text-gray-900">${cust.name} ${addonBadge}</h3>
+                    <h3 class="font-bold text-xl text-gray-900">${cust.name} ${addonBadge}</h3>
                 </div>
                 
+                ${!isOnVacation && !(todayEntry && todayEntry.status === 'skipped') ? `
                 <!-- Line 2: Inclusions & Addon -->
-                <div class="flex items-center gap-3 mt-1">
+                <div class="flex items-center gap-2 py-0.5">
                     <span class="text-black text-sm font-bold">Inc:</span>
                     ${isCouple
-                        ? `<button onclick="toggleInclusion(${cust.id})" class="text-xs px-2 py-0.5 rounded font-bold active:scale-95 transition-transform ${inclusion === 'S2' ? 'bg-orange-400 text-white' : 'bg-blue-500 text-white'}">${inclusion}</button>`
+                        ? `<div class="text-xs px-2 py-0.5 rounded font-bold ${inclusion === 'S2' ? 'bg-orange-400 text-white' : 'bg-blue-500 text-white'} ${statusConfig.isLocked ? 'opacity-50' : ''}">${inclusion}</div>`
                         : `<span class="bg-blue-500 text-white text-xs px-2 py-0.5 rounded font-bold">${inclusion}</span>`
                     }
                     ${isPremium ? `
                     <span class="text-black text-sm font-bold">Addon:</span>
-                    <button onclick="openAddonModal(${cust.id})" class="text-xs px-2 py-0.5 rounded font-bold active:scale-95 transition-transform ${['C', 'F', 'SE', 'BE'].includes(addon) ? 'bg-red-100 text-red-700 border border-red-300' : 'bg-green-100 text-green-700 border border-green-300'}">
+                    <div class="text-xs px-2 py-0.5 rounded font-bold ${['C', 'F', 'SE', 'BE'].includes(addon) ? 'bg-red-100 text-red-700 border border-red-300' : 'bg-green-100 text-green-700 border border-green-300'} ${statusConfig.isLocked ? 'opacity-50' : ''}">
                         ${addon}
-                    </button>
+                    </div>
                     ` : ''}
                     ${isCouple ? `
                     <span class="text-black text-sm font-bold">Addon:</span>
-                    <button onclick="openCoupleAddonModal(${cust.id}, 1)" class="text-xs px-2 py-0.5 rounded font-bold active:scale-95 transition-transform ${coupleAddon1 && ['C', 'F', 'SE', 'BE'].includes(coupleAddon1) ? 'bg-red-100 text-red-700 border border-red-300' : coupleAddon1 ? 'bg-green-100 text-green-700 border border-green-300' : 'bg-gray-200 text-gray-500 border border-gray-300'}">
+                    <div class="text-xs px-2 py-0.5 rounded font-bold ${coupleAddon1 && ['C', 'F', 'SE', 'BE'].includes(coupleAddon1) ? 'bg-red-100 text-red-700 border border-red-300' : coupleAddon1 ? 'bg-green-100 text-green-700 border border-green-300' : 'bg-gray-200 text-gray-500 border border-gray-300'} ${statusConfig.isLocked ? 'opacity-50' : ''}">
                         ${coupleAddon1 || '-'}
-                    </button>
-                    <button onclick="openCoupleAddonModal(${cust.id}, 2)" class="text-xs px-2 py-0.5 rounded font-bold active:scale-95 transition-transform ${coupleAddon2 && ['C', 'F', 'SE', 'BE'].includes(coupleAddon2) ? 'bg-red-100 text-red-700 border border-red-300' : coupleAddon2 ? 'bg-green-100 text-green-700 border border-green-300' : 'bg-gray-200 text-gray-500 border border-gray-300'}">
+                    </div>
+                    <div class="text-xs px-2 py-0.5 rounded font-bold ${coupleAddon2 && ['C', 'F', 'SE', 'BE'].includes(coupleAddon2) ? 'bg-red-100 text-red-700 border border-red-300' : coupleAddon2 ? 'bg-green-100 text-green-700 border border-green-300' : 'bg-gray-200 text-gray-500 border border-gray-300'} ${statusConfig.isLocked ? 'opacity-50' : ''}">
                         ${coupleAddon2 || '-'}
-                    </button>
+                    </div>
                     ` : ''}
                 </div>
 
-                <div class="h-8 flex items-center">
-                    ${statusConfig.badge || (statusConfig.isLocked ? '' : statusConfig.hint)}
+                <!-- Line 3: Extra Addons -->
+                ${!isOnVacation && !(todayEntry && todayEntry.status === 'skipped') && (extraAddons.length > 0 || (!statusConfig.isLocked)) ? `
+                <div class="flex items-center gap-2 py-0.5">
+                    ${extraAddons.length > 0 ? `
+                        <span class="text-black text-sm font-bold">Extra Addons:</span>
+                        ${extraAddons.map((ea, idx) => `
+                            <div class="text-xs px-2 py-0.5 rounded font-bold bg-red-100 text-red-700 border border-red-300 ${statusConfig.isLocked ? '' : 'cursor-pointer'} ${statusConfig.isLocked ? 'opacity-50' : ''}">
+                                ${ea}
+                            </div>
+                        `).join('')}
+                    ` : ''}
+                    ${extraAddons.length < 5 && !statusConfig.isLocked ? `
+                        <span class="text-black text-sm font-bold">${extraAddons.length > 0 ? 'Extra Addons:' : 'Add Extra:'}</span>
+                        <button onclick="openExtraAddonModal(${cust.id})" class="w-6 h-6 rounded-full bg-purple-500 text-white font-bold text-sm flex items-center justify-center active:scale-95 transition-transform">+</button>
+                    ` : ''}
+                </div>
+                ` : ''}
+                ` : ''}
+
+                <div class="absolute bottom-0 left-0">
+                    ${statusConfig.isLocked ? '' : statusConfig.hint}
                 </div>
             </div>
-            <div class="flex flex-col gap-2">
+            <div class="flex flex-col items-center justify-center gap-2">
+                ${statusConfig.statusIcon || ''}
                 ${statusConfig.isLocked && statusConfig.actionButton ? statusConfig.actionButton : ''}
-                ${!statusConfig.isLocked ? `
-                    <button onclick="addAddon(${cust.id})" ${hasPendingAddon ? 'disabled' : ''}
-                        class="w-12 h-12 ${hasPendingAddon ? 'bg-gray-100 text-gray-400 border-gray-200' : 'bg-blue-500 text-white border-blue-600'} rounded-full font-bold text-xl shadow-lg flex items-center justify-center active:scale-95 transition-transform">
-                        ${hasPendingAddon ? '✓' : '+'}
-                    </button>
-                ` : ''}
             </div>
         `;
 
@@ -491,6 +521,31 @@ async function recordAttendance(custId, status) {
     }
 }
 
+// Toggle status when user taps on the status buttons
+async function toggleStatus(custId, newStatus) {
+    if (isProcessing) return;
+    
+    const today = getToday();
+    const existingRecord = await db.attendance.where({ custId: custId, date: today }).first();
+    
+    if (existingRecord) {
+        // If clicking same status, toggle it off (remove the record)
+        if (existingRecord.status === newStatus) {
+            await db.attendance.delete(existingRecord.id);
+            showUndo('Status cleared');
+            await renderList();
+            return;
+        }
+        // If different status, update the record
+        await db.attendance.update(existingRecord.id, { status: newStatus });
+        showUndo(`Changed to ${newStatus}`);
+        await renderList();
+    } else {
+        // No existing record, create a new one
+        await recordAttendance(custId, newStatus);
+    }
+}
+
 // Vacation Logic
 // USE THIS INSTEAD OF setVacation
 async function openVacationModal(custId) {
@@ -527,6 +582,23 @@ async function openVacationModal(custId) {
         await db.customers.update(custId, {
             vacationUntil: resumeDate.toISOString().split('T')[0]
         });
+
+        // 3. Clear any pending localStorage data for this customer
+        pendingInclusions.delete(custId);
+        localStorage.removeItem(`incl_${custId}`);
+        
+        pendingAddons.delete(custId);
+        localStorage.removeItem(`addon_${custId}`);
+        
+        pendingCoupleAddons.delete(custId + '_1');
+        pendingCoupleAddons.delete(custId + '_2');
+        localStorage.removeItem(`coupleAddon1_${custId}`);
+        localStorage.removeItem(`coupleAddon2_${custId}`);
+        
+        pendingExtraAddons.delete(custId);
+        for (let i = 0; i < 5; i++) {
+            localStorage.removeItem(`extraAddon_${custId}_${i}`);
+        }
 
         showUndo(`Vacation set for ${days} days`);
         await renderList(); // Refresh UI to show the Blue Vacation card
@@ -569,7 +641,7 @@ async function init() {
             { name: "Rohan & Priya", nickname: "RohanP", route: "C", plan: "Couple", status: "active", vacationUntil: null }
         ]);
     }
-    renderList();
+    renderApp();
 }
 /*async function showAddCustomer() {
     const name = prompt("Enter Customer Full Name:");
@@ -690,6 +762,8 @@ function showAddCustomer() {
     // Pass the saveWalkIn function to the modal confirm button
     openModal(html, saveWalkIn);
 }
+*/
+
 async function saveWalkIn() {
     const qtyInput = document.getElementById('walkInQty');
     const qty = parseInt(qtyInput.value);
@@ -705,30 +779,6 @@ async function saveWalkIn() {
         });
         showUndo(`Saved ₹${qty * 200} Walk-in`);
         closeModal();
-    }
-}*/
-
-// --- NEW FEATURE: ADD-ONS (₹100) ---
-async function addAddon(custId) {
-    if (!confirmDateAction("ADD-ON")) return;
-    const today = getToday();
-
-    try {
-        // Force the database to finish the update before moving to the next line
-        await db.customers.update(custId, {
-            pendingAddonDate: today
-        });
-
-        // Store this for the Undo button
-        lastAction = { type: 'addon', custId: custId };
-
-        showUndo("Add-on marked for this bowl");
-
-        // Now that the DB is 100% updated, redraw the UI
-        await renderList();
-
-    } catch (error) {
-        console.error("Addon Error:", error);
     }
 }
 
@@ -954,7 +1004,7 @@ const trueToday = new Date().toISOString().split('T')[0];
 
 
 
-// Reuse this guard in recordAttendance, addAddon, and openVacationModal
+// Reuse this guard in recordAttendance and openVacationModal
 function canExecuteAction(actionName) {
     if (selectedDate !== trueToday) {
         return confirm(`⚠️ ACTION WARNING\n\nYou are currently viewing ${selectedDate}.\nAre you sure you want to record ${actionName} for this date?`);
@@ -1102,6 +1152,17 @@ async function openActionMenu(custId) {
     // Only show the Reset button if a record exists for today
     const resetBtn = document.getElementById('resetActionBtn');
     resetBtn.style.display = record ? 'flex' : 'none';
+
+    // Hide Set Vacation button if:
+    // - Customer is already on vacation OR
+    // - Card is marked (delivered/skipped) OR
+    // - Viewing past date
+    const vacationBtn = document.getElementById('vacationActionBtn');
+    if ((record && record.isVacation) || (record && (record.status === 'delivered' || record.status === 'skipped')) || viewDate < trueToday) {
+        vacationBtn.style.display = 'none';
+    } else {
+        vacationBtn.style.display = 'flex';
+    }
 
     document.getElementById('actionMenu').classList.remove('hidden');
 }
