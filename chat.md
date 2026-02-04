@@ -1,5 +1,13 @@
 
-## Response: Fixed addon modal options to match original requirements:
+## Response: Fixed Premium card modal to show 6 free addons:
+
+- Changed openAddonModal() to call renderAddonOptions('free') instead of renderAddonOptions('all')
+- Now both Premium and Couple cards show 6 free addons in 2nd line modal
+- Extra addon modal (3rd line) still shows all 10 addons
+
+Syntax OK.
+
+---
 
 1. Updated ADDON_OPTIONS to correct 10 addons from REQUIREMENTS.md:
    - Non-Veg: C (Grilled Chicken), PR (Grilled Prawns), F (Grilled Fish), SE (Scrambled Eggs), BE (Boiled Eggs)

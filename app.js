@@ -915,7 +915,7 @@ function openAddonModal(custId) {
     currentExtraAddonCustId = null;
     currentCoupleAddonCustId = null;
     currentCoupleAddonSlot = null;
-    renderAddonOptions('all');
+    renderAddonOptions('free');
     document.getElementById('addonModal').classList.remove('hidden');
 }
 
