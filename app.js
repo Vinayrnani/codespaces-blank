@@ -1064,7 +1064,7 @@ function getToday() {
 }
 
 
-const trueToday = new Date().toISOString().split('T')[0];
+const trueToday = localISOTime;
 
 
 
@@ -1340,7 +1340,7 @@ async function updateWalkIn(type, change) {
 }
 
 async function renderApp() {
-    const date = selectedDate || new Date().toISOString().split('T')[0];
+    const date = selectedDate || localISOTime;
 
     // 1. Update counters using the standardized 'custId'
     const walkIn = await db.attendance.where({ custId: 0, date: date }).first() || { salad: 0, addon: 0 };
@@ -2129,7 +2129,9 @@ async function hardRefreshApp() {
 
         // 3. Force reload from server with a cache-busting timestamp
         const timestamp = Date.now();
-        window.location.href = window.location.href + '?reload=' + timestamp;
+        // Clear existing query params first to avoid accumulating timestamps
+        const baseUrl = window.location.protocol + '//' + window.location.host + window.location.pathname;
+        window.location.href = baseUrl + '?reload=' + timestamp;
 
     } catch (error) {
         console.error("Hard refresh failed:", error);

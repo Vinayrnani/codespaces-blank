@@ -1,18 +1,28 @@
 
-## Response: Implemented couple card free addon logic with monthly quota tracking:
+## Response: Fixed force hard refresh URL accumulation issue:
 
-1. Added pre-calculation of couple addon counts (lines ~222-228):
-   - Queries attendance records for current calendar month
-   - Counts used addons per couple customer
-   - Stores in `coupleAddonCounts` object
+**Problem:** Each hard refresh appended `?reload=timestamp` to the URL, making it longer and longer over multiple refreshes.
 
-2. Modified addon display logic for couple customers:
-   - **Unlocked cards:**
-     - 0 used this month: Shows both slots with "- -"
-     - 1 used this month: Shows 1 slot with "-"
-     - 2 used this month: Hides addon section entirely
-   - **Locked cards:**
-     - Shows only selected addons from today's record (faded)
+**Fix:** Changed line 2131-2132 to use base URL instead of full URL:
+- Before: `window.location.href = window.location.href + '?reload=' + timestamp;`
+- After: `const baseUrl = window.location.protocol + '//' + window.location.host + window.location.pathname; window.location.href = baseUrl + '?reload=' + timestamp;`
+
+**Result:** URL no longer accumulates timestamps. Each refresh uses a clean URL with single timestamp parameter.
+
+---
+
+## Response: Fixed date initialization timezone issue causing incorrect warning dialogs:
+
+1. Line 1067: Changed `trueToday` to use `localISOTime` instead of UTC calculation
+2. Line 1343: Fixed `renderApp` to use `localISOTime` instead of UTC date
+
+**Root Cause:** `selectedDate` used local timezone (`localISOTime`) but `trueToday` used UTC (`new Date().toISOString()`), causing date comparison mismatches and false warning dialogs.
+
+**Result:** Swipe actions on today's date no longer show incorrect warning dialogs. All date operations now use consistent local timezone calculation.
+
+Syntax OK.
+
+---
      - Shows nothing if no addon was selected
 
 Syntax OK.
